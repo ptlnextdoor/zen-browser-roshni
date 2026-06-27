@@ -35,16 +35,24 @@ flowchart LR
 
 The WebExtension path gives us installable page-level control now. A future privileged Zen patch can expose browser chrome, profiles, permissions, downloads, and Zen-specific split/workspace controls through the same protocol.
 
-## Install locally
+## Quickstart
 
 ```bash
 cd zen-agent-bridge
 npm install
 npm run build
 npm run install:host
+npm run doctor
 ```
 
-Then load `dist/extension/manifest.json` temporarily in Zen/Firefox developer extension tooling. For a real fork build, copy the compiled extension bundle into Zen’s distribution/extension path via a patch in `patches/`.
+Then load `dist/extension/manifest.json` temporarily in Zen/Firefox developer extension tooling:
+
+1. Open Zen/Firefox extension debugging.
+2. Load the temporary add-on from `zen-agent-bridge/dist/extension/manifest.json`.
+3. Start or restart the browser so the extension connects to the native host.
+4. Run `zen-agent-bridge-client browser.version`.
+
+For a real fork build, copy the compiled extension bundle into Zen’s distribution/extension path via a patch in `patches/`.
 
 ## Use from Codex or JCode
 
@@ -59,6 +67,25 @@ zen-agent-bridge-client page.type '{"handle":"el:4","text":"hello"}'
 ```
 
 Responses are compact JSON facts and handles, not screenshots or full DOM dumps.
+
+## MCP server
+
+The MCP wrapper exposes each bridge method as a tool named with a `zen_` prefix, plus profile and doctor tools.
+
+```bash
+npm run mcp
+# or after package linking/install:
+zen-agent-bridge-mcp
+```
+
+Examples:
+
+- `zen_browser_version`
+- `zen_tabs_list`
+- `zen_page_snapshot`
+- `roshni_profiles_list`
+- `roshni_profiles_clone`
+- `roshni_doctor`
 
 ## Zero-maintenance fork strategy
 
@@ -80,36 +107,38 @@ bash zen-agent-bridge/scripts/sync-fork-branch.sh
 6. Or let the fork-level `.github/workflows/sync-roshni-bridge.yml` run every six hours. It checks out `roshni/bridge`, rebases it on `zen-browser/desktop@dev`, runs `npm ci && npm run check` in this bridge, then force-with-lease pushes the rebased overlay branch.
 
 
-## Profile/data sharing with real Zen
+## Profile modes
 
 Goal: if the user already uses normal Zen, Roshni Zen should feel like the same browser: logged-in sessions, bookmarks, history, extensions where safe, and familiar profile state.
 
 Important rule: **do not attach two running browser processes to the same live Firefox/Zen profile directory**. Firefox-family profiles use locks plus SQLite stores (`places.sqlite`, `cookies.sqlite`, `favicons.sqlite`, `permissions.sqlite`, `logins.json`, `key4.db`). Concurrent access can corrupt state or create confusing login/session bugs.
 
-Preferred implementation path:
+Current supported foundation:
 
-1. **Profile discovery**
-   - Detect existing Zen profiles from `~/Library/Application Support/zen/profiles.ini` on macOS, plus Linux/Windows equivalents later.
-   - Show profile names/paths and whether the profile is currently locked/running.
+```bash
+zen-agent-bridge-client profiles.list
+zen-agent-bridge-client profiles.clone '{"profileId":"zen:Profile0:/path/from/list"}'
+zen-agent-bridge-client profiles.clone '{"sourcePath":"/path/to/profile","targetDir":"/tmp/roshni-profile"}'
+```
 
-2. **Safe modes**
-   - `use-existing-profile`: only allowed when that profile is not currently locked, with explicit user approval.
-   - `clone-profile`: copy selected profile data into a dedicated Roshni-controlled profile.
-   - `sync-from-profile`: periodically import bookmarks/cookies/history from real Zen when Zen is closed.
-   - `ephemeral-session-import`: copy only cookies/session data for a temporary automation run, then discard.
+Discovery reads Firefox-style `profiles.ini` locations for Zen and Firefox on macOS, Linux, and Windows. Clone mode refuses profiles with conservative lock indicators (`parent.lock`, `.parentlock`, `lock`) unless `allowLocked` is explicitly set.
 
-3. **Data classes**
-   - Bookmarks/history: `places.sqlite` import or native browser export/import when available.
-   - Cookies/sessions: copy/import only while source profile is closed, or use browser-native APIs if a companion extension is installed in real Zen.
-   - Passwords: never scrape or export secrets silently. If supported, copy encrypted `logins.json` + `key4.db` only as part of whole-profile clone with explicit approval; prefer letting Zen decrypt in-process after the user unlocks/uses the profile.
-   - Extensions/preferences: clone conservatively; extensions may contain tokens and per-profile state.
+Clone mode copies only allowlisted profile files/directories into `~/.roshni/zen-agent-bridge/profiles` by default. It skips locks, caches, temp files, crash/telemetry folders, and SQLite sidecar files.
 
-4. **Roshni UX**
-   - Roshni should expose a profile picker: “Use my existing Zen profile,” “Clone my Zen profile,” “Temporary logged-in session,” or “Clean isolated profile.”
-   - Default should be isolated/clone, not live sharing.
-   - Every credential-bearing operation needs clear consent and an audit trail.
+Passwords are never extracted. Encrypted login stores (`logins.json`, `key4.db`, and legacy equivalents) are copied only when requested:
 
-This gives the zero-token browser the thing that actually matters, existing auth and user context, without turning the user’s main profile into a sacrifice to the SQLite gods.
+```bash
+zen-agent-bridge-client profiles.clone '{"profileId":"...","includeEncryptedLogins":true}'
+```
+
+Use that only with user consent. The clone writes `roshni-profile-clone.json` documenting whether encrypted login stores were copied.
+
+Planned profile modes remain:
+
+- `use-existing-profile`: only when the profile is not locked, with explicit user approval.
+- `clone-profile`: current foundation.
+- `sync-from-profile`: import selected stores while Zen is closed.
+- `ephemeral-session-import`: temporary cookies/session copy for one automation run.
 
 ## Security model
 
