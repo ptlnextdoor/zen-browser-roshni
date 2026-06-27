@@ -2,7 +2,7 @@
 set -euo pipefail
 
 UPSTREAM_REMOTE="${ZEN_UPSTREAM_REMOTE:-upstream}"
-UPSTREAM_BRANCH="${ZEN_UPSTREAM_BRANCH:-main}"
+UPSTREAM_BRANCH="${ZEN_UPSTREAM_BRANCH:-dev}"
 PATCH_DIR="${ZEN_PATCH_DIR:-patches}"
 
 if ! git remote get-url "$UPSTREAM_REMOTE" >/dev/null 2>&1; then

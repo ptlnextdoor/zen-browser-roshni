@@ -19,7 +19,7 @@ The design is intentionally **overlay-first**, not a permanent source fork. Keep
   - `page.type`
   - `page.extract`
   - `events.poll`
-- Upstream sync script + GitHub Actions workflow for zero-maintenance rebasing.
+- Fork-level GitHub Actions workflow for zero-maintenance rebasing on Zen upstream `dev`.
 - Tests for core bridge forwarding behavior.
 
 ## Architecture
@@ -29,7 +29,7 @@ flowchart LR
   Codex[Codex / JCode / Roshni] -->|JSON-RPC over Unix socket| Host[Native Host]
   Host -->|Native Messaging stdio| Ext[Zen Agent Bridge Extension]
   Ext -->|browser.tabs + scripting| Page[Page DOM / AX-ish snapshot]
-  Upstream[Zen upstream main] -->|scheduled rebase| Overlay[Patch overlay fork]
+  Upstream[Zen upstream dev] -->|scheduled rebase| Overlay[Patch overlay fork]
   Overlay -->|CI test + PR| Fork[Maintained Zen fork]
 ```
 
@@ -71,14 +71,13 @@ Responses are compact JSON facts and handles, not screenshots or full DOM dumps.
 git remote add upstream https://github.com/zen-browser/desktop.git
 ```
 
-5. Sync manually:
+5. Sync manually from the fork root:
 
 ```bash
-cd zen-agent-bridge
-bash scripts/sync-upstream.sh
+bash zen-agent-bridge/scripts/sync-fork-branch.sh
 ```
 
-6. Or let `.github/workflows/sync-upstream.yml` run every six hours and open a PR.
+6. Or let the fork-level `.github/workflows/sync-roshni-bridge.yml` run every six hours. It checks out `roshni/bridge`, rebases it on `zen-browser/desktop@dev`, runs `npm ci && npm run check` in this bridge, then force-with-lease pushes the rebased overlay branch.
 
 ## Security model
 
