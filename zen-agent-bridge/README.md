@@ -1,0 +1,100 @@
+# Zen Agent Bridge
+
+A zero-token-ish browser-control bridge for Zen Browser, Codex, JCode, and Roshni.
+
+The design is intentionally **overlay-first**, not a permanent source fork. Keep Zen upstream as the source of truth, replay the bridge patches, and let CI open a PR whenever upstream moves. Tiny fork, tiny maintenance burden. revolutionary concept, apparently.
+
+## What exists now
+
+- Native messaging host that connects a Zen/Firefox-compatible WebExtension to a local Unix socket.
+- Local JSON-RPC client for Codex/JCode/Roshni tools.
+- Handle-first page APIs:
+  - `browser.version`
+  - `tabs.list`
+  - `tabs.open`
+  - `tabs.activate`
+  - `page.snapshot`
+  - `page.find`
+  - `page.click`
+  - `page.type`
+  - `page.extract`
+  - `events.poll`
+- Upstream sync script + GitHub Actions workflow for zero-maintenance rebasing.
+- Tests for core bridge forwarding behavior.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Codex[Codex / JCode / Roshni] -->|JSON-RPC over Unix socket| Host[Native Host]
+  Host -->|Native Messaging stdio| Ext[Zen Agent Bridge Extension]
+  Ext -->|browser.tabs + scripting| Page[Page DOM / AX-ish snapshot]
+  Upstream[Zen upstream main] -->|scheduled rebase| Overlay[Patch overlay fork]
+  Overlay -->|CI test + PR| Fork[Maintained Zen fork]
+```
+
+The WebExtension path gives us installable page-level control now. A future privileged Zen patch can expose browser chrome, profiles, permissions, downloads, and Zen-specific split/workspace controls through the same protocol.
+
+## Install locally
+
+```bash
+cd zen-agent-bridge
+npm install
+npm run build
+npm run install:host
+```
+
+Then load `dist/extension/manifest.json` temporarily in Zen/Firefox developer extension tooling. For a real fork build, copy the compiled extension bundle into Zen’s distribution/extension path via a patch in `patches/`.
+
+## Use from Codex or JCode
+
+```bash
+zen-agent-bridge-client browser.version
+zen-agent-bridge-client tabs.list
+zen-agent-bridge-client tabs.open '{"url":"https://example.com"}'
+zen-agent-bridge-client page.snapshot '{"maxItems":40}'
+zen-agent-bridge-client page.find '{"role":"button","name":"Continue"}'
+zen-agent-bridge-client page.click '{"handle":"el:3"}'
+zen-agent-bridge-client page.type '{"handle":"el:4","text":"hello"}'
+```
+
+Responses are compact JSON facts and handles, not screenshots or full DOM dumps.
+
+## Zero-maintenance fork strategy
+
+1. Fork Zen upstream normally.
+2. Add this project as `zen-agent-bridge/` in the fork.
+3. Keep all changes as patches in `zen-agent-bridge/patches/*.patch` where possible.
+4. Add upstream once:
+
+```bash
+git remote add upstream https://github.com/zen-browser/desktop.git
+```
+
+5. Sync manually:
+
+```bash
+cd zen-agent-bridge
+bash scripts/sync-upstream.sh
+```
+
+6. Or let `.github/workflows/sync-upstream.yml` run every six hours and open a PR.
+
+## Security model
+
+- Socket is created with `0600` permissions.
+- Native messaging is restricted to extension id `zen-agent-bridge@roshni.dev`.
+- Sensitive browser powers should stay behind approval gates before privileged patching lands.
+- This does not bypass CAPTCHAs, auth, paywalls, payment confirmations, or user consent.
+
+## Next patch lane
+
+The next high-value privileged Zen patches are:
+
+1. Bundle the extension and native host manifest in dev builds.
+2. Expose Zen chrome semantic tree: tabs/sidebar/workspaces/split views.
+3. Add permission/download/dialog events to the bridge event stream.
+4. Implement a signed capability token handshake for external clients.
+5. Add MCP server wrapper so agents can discover these methods as tools.
+
+The long-form product/spec document remains in [`zen-agent-bridge-spec.md`](./zen-agent-bridge-spec.md).

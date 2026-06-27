@@ -1,0 +1,49 @@
+name: sync-roshni-bridge
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-roshni-bridge
+  cancel-in-progress: false
+
+jobs:
+  rebase-on-zen-dev:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Roshni overlay branch
+        uses: actions/checkout@v4
+        with:
+          ref: roshni/bridge
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add Zen upstream
+        run: git remote add upstream https://github.com/zen-browser/desktop.git || git remote set-url upstream https://github.com/zen-browser/desktop.git
+
+      - name: Fetch Zen upstream dev
+        run: git fetch upstream dev --tags
+
+      - name: Rebase Roshni additions on latest Zen
+        run: git rebase upstream/dev
+
+      - name: Setup Node for bridge validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: zen-agent-bridge/package-lock.json
+
+      - name: Validate bridge overlay
+        working-directory: zen-agent-bridge
+        run: |
+          npm ci
+          npm run check
+
+      - name: Push rebased overlay branch
+        run: git push --force-with-lease origin HEAD:roshni/bridge

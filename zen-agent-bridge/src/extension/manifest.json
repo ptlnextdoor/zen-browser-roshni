@@ -1,0 +1,1 @@
+{"manifest_version":2,"name":"Zen Agent Bridge","version":"0.1.0","description":"Local handle-first browser control bridge for agent clients.","permissions":["nativeMessaging","tabs","activeTab","<all_urls>"],"background":{"scripts":["background.js"]},"browser_specific_settings":{"gecko":{"id":"zen-agent-bridge@roshni.dev","strict_min_version":"109.0"}}}
