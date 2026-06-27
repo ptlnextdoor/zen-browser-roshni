@@ -8,6 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { runDoctor } from '../doctor.js';
 import { bridgeToolName } from '../mcp/server.js';
+import { profilesIniCandidates } from '../profiles/discovery.js';
 
 const root = path.resolve(import.meta.dirname, '../..');
 
@@ -27,7 +28,7 @@ test('doctor reports checks and discovered profiles from fixture home', () => {
 
 test('CLI supports profiles.list without calling bridge socket', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'zen-agent-cli-home-'));
-  const appRoot = path.join(home, 'Library/Application Support/zen');
+  const appRoot = path.dirname(profilesIniCandidates({ home }).find((candidate) => candidate.app === 'zen')!.path);
   fs.mkdirSync(path.join(appRoot, 'Profiles/main'), { recursive: true });
   fs.writeFileSync(path.join(appRoot, 'profiles.ini'), '[Profile0]\nName=main\nIsRelative=1\nPath=Profiles/main\n');
 

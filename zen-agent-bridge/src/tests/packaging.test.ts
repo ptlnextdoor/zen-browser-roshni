@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { nativeManifestPaths } from '../native-host/manifest-paths.js';
 
 const root = path.resolve(import.meta.dirname, '../..');
 
@@ -27,7 +28,7 @@ test('native host installer writes executable wrapper manifest', () => {
     encoding: 'utf8',
   });
   assert.equal(result.status, 0, result.stderr);
-  const manifestPath = path.join(home, 'Library/Application Support/Mozilla/NativeMessagingHosts/dev.roshni.zen_agent_bridge.json');
+  const manifestPath = nativeManifestPaths({ home })[0];
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   assert.equal(manifest.name, 'dev.roshni.zen_agent_bridge');
   assert.equal(Array.isArray(manifest.args), false);
