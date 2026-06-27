@@ -1263,3 +1263,55 @@ The endgame is:
 The bridge exposes the web as typed, queryable, safe, evented state. Roshni gives goals and judgment. Zen handles mechanics, observation, retries, waiting, compression, and evidence.
 
 That is how this becomes strictly better than normal browser automation, not just a cleaner version of it.
+
+
+## Profile/data sharing with real Zen
+
+A Roshni-controlled Zen fork should be able to reuse the user’s real Zen context when the user wants that: credentials, cookies, bookmarks, history, extensions, and preferences. The design must preserve profile integrity and user consent.
+
+### Non-negotiable safety rule
+
+Do not run two browser processes against the same live Zen/Firefox profile directory. Profiles contain SQLite databases and lock files. Shared live access can corrupt `places.sqlite`, `cookies.sqlite`, session state, extension storage, and credential metadata.
+
+### Supported modes
+
+1. **Existing-profile mode**
+   - Launch Roshni Zen against the selected real Zen profile only if the profile is not locked.
+   - Require explicit approval because this grants browser-level access to logged-in accounts.
+
+2. **Clone-profile mode**
+   - Copy the selected Zen profile into a Roshni-managed profile directory.
+   - Preserve cookies, bookmarks, history, preferences, and encrypted login stores where compatible.
+   - Default recommendation for “make it feel like my browser.”
+
+3. **Sync-from-profile mode**
+   - When real Zen is closed, import bookmarks/history/cookies into the Roshni profile.
+   - Avoid writes back to the real profile unless the user opts into bidirectional sync.
+
+4. **Ephemeral session import**
+   - Copy only enough cookie/session state for one task run.
+   - Delete the temporary profile after the task completes.
+
+5. **Companion-extension mode**
+   - If the user installs the bridge extension in their real Zen, use browser APIs to export bookmarks or open controlled tabs without raw profile copying.
+   - This is the safest long-term route for live browser data because the real browser remains the sole owner of its profile.
+
+### Data handling
+
+- Bookmarks/history: use `places.sqlite` snapshots or browser-native APIs.
+- Cookies/session: copy/import only when the source profile is closed, unless using a live companion extension.
+- Passwords: never silently extract. Whole-profile clone may include `logins.json` and `key4.db`, but only with explicit consent and no plaintext export.
+- Extensions: clone carefully. Extension storage can contain tokens.
+- Preferences: clone allowlisted settings first; avoid carrying over unstable machine-specific paths.
+
+### User experience
+
+Roshni should expose a profile picker:
+
+- Clean isolated profile
+- Clone my Zen profile
+- Use existing Zen profile when closed
+- Temporary logged-in session
+- Connect to my running Zen via companion extension
+
+The default should be isolated or clone, not unsafe live sharing.

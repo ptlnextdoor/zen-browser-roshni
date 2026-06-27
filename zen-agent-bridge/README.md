@@ -79,6 +79,38 @@ bash zen-agent-bridge/scripts/sync-fork-branch.sh
 
 6. Or let the fork-level `.github/workflows/sync-roshni-bridge.yml` run every six hours. It checks out `roshni/bridge`, rebases it on `zen-browser/desktop@dev`, runs `npm ci && npm run check` in this bridge, then force-with-lease pushes the rebased overlay branch.
 
+
+## Profile/data sharing with real Zen
+
+Goal: if the user already uses normal Zen, Roshni Zen should feel like the same browser: logged-in sessions, bookmarks, history, extensions where safe, and familiar profile state.
+
+Important rule: **do not attach two running browser processes to the same live Firefox/Zen profile directory**. Firefox-family profiles use locks plus SQLite stores (`places.sqlite`, `cookies.sqlite`, `favicons.sqlite`, `permissions.sqlite`, `logins.json`, `key4.db`). Concurrent access can corrupt state or create confusing login/session bugs.
+
+Preferred implementation path:
+
+1. **Profile discovery**
+   - Detect existing Zen profiles from `~/Library/Application Support/zen/profiles.ini` on macOS, plus Linux/Windows equivalents later.
+   - Show profile names/paths and whether the profile is currently locked/running.
+
+2. **Safe modes**
+   - `use-existing-profile`: only allowed when that profile is not currently locked, with explicit user approval.
+   - `clone-profile`: copy selected profile data into a dedicated Roshni-controlled profile.
+   - `sync-from-profile`: periodically import bookmarks/cookies/history from real Zen when Zen is closed.
+   - `ephemeral-session-import`: copy only cookies/session data for a temporary automation run, then discard.
+
+3. **Data classes**
+   - Bookmarks/history: `places.sqlite` import or native browser export/import when available.
+   - Cookies/sessions: copy/import only while source profile is closed, or use browser-native APIs if a companion extension is installed in real Zen.
+   - Passwords: never scrape or export secrets silently. If supported, copy encrypted `logins.json` + `key4.db` only as part of whole-profile clone with explicit approval; prefer letting Zen decrypt in-process after the user unlocks/uses the profile.
+   - Extensions/preferences: clone conservatively; extensions may contain tokens and per-profile state.
+
+4. **Roshni UX**
+   - Roshni should expose a profile picker: “Use my existing Zen profile,” “Clone my Zen profile,” “Temporary logged-in session,” or “Clean isolated profile.”
+   - Default should be isolated/clone, not live sharing.
+   - Every credential-bearing operation needs clear consent and an audit trail.
+
+This gives the zero-token browser the thing that actually matters, existing auth and user context, without turning the user’s main profile into a sacrifice to the SQLite gods.
+
 ## Security model
 
 - Socket is created with `0600` permissions.
